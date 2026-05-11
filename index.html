@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iqtisodiyot nazariyasi - Professional Test</title>
+    <style>
+        :root { --primary: #00f2fe; --secondary: #4facfe; --correct: #00ff88; --wrong: #ff4b2b; --bg: #0b0e14; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { margin: 0; min-height: 100vh; display: flex; justify-content: center; align-items: center; background: var(--bg); color: #fff; }
+        .container { width: 100%; max-width: 850px; padding: 20px; }
+        .card { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); padding: 40px; border-radius: 30px; box-shadow: 0 25px 50px rgba(0,0,0,0.5); display: none; }
+        .active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        input { width: 100%; padding: 15px; margin: 10px 0 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: #fff; font-size: 1rem; outline: none; }
+        .btn { width: 100%; padding: 16px; border-radius: 50px; border: none; cursor: pointer; font-weight: bold; font-size: 1rem; transition: 0.3s; margin-top: 10px; text-transform: uppercase; letter-spacing: 1px; }
+        .btn-primary { background: linear-gradient(90deg, var(--primary), var(--secondary)); color: #000; }
+        .btn-danger { background: transparent; border: 1px solid var(--wrong); color: var(--wrong); margin-top: 30px; padding: 10px; font-size: 0.8rem; }
+        .btn-danger:hover { background: var(--wrong); color: #fff; }
+
+        .counter-badge { background: var(--primary); color: #000; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; }
+        .table-container { max-height: 250px; overflow-y: auto; margin: 20px 0; border-radius: 15px; background: rgba(0,0,0,0.2); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        th { background: rgba(255,255,255,0.1); color: var(--primary); }
+        .my-row { background: rgba(0, 242, 254, 0.1); }
+
+        .progress-bar { width: 100%; height: 10px; background: rgba(255,255,255,0.1); border-radius: 10px; margin-bottom: 30px; overflow: hidden; }
+        .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--secondary)); transition: 0.4s; }
+        .options { display: grid; gap: 12px; }
+        .opt { background: rgba(255, 255, 255, 0.08); padding: 15px; border-radius: 15px; cursor: pointer; border: 1px solid transparent; transition: 0.2s; }
+        .opt:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--primary); }
+        .correct { background: var(--correct) !important; color: #000; font-weight: bold; }
+        .wrong { background: var(--wrong) !important; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 1. LOGIN -->
+    <div id="login-card" class="card active">
+        <h1 style="text-align:center">Tizimga kirish</h1>
+        <input type="text" id="user-name" placeholder="Ismingizni kiriting...">
+        <input type="password" id="access-code" placeholder="Kirish kodi (2026)">
+        <button class="btn btn-primary" onclick="handleLogin()">Kirish</button>
+    </div>
+
+    <!-- 2. LOBBY & REYTING -->
+    <div id="lobby-card" class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 id="welcome-user">Salom!</h2>
+            <div class="counter-badge">Ishtirokchilar: <span id="total-players">0</span></div>
+        </div>
+        <p style="color: #aaa;">Reyting jadvali:</p>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>№</th><th>Ism</th><th>Ball</th></tr></thead>
+                <tbody id="leaderboard-body"></tbody>
+            </table>
+        </div>
+        <button class="btn btn-primary" onclick="startQuiz()">Testni boshlash</button>
+    </div>
+
+    <!-- 3. TEST -->
+    <div id="quiz-card" class="card">
+        <div class="progress-bar"><div class="progress-fill" id="fill"></div></div>
+        <div id="q-info" style="color:var(--secondary); font-weight:bold; margin-bottom:10px;"></div>
+        <h2 id="q-text" style="min-height: 60px; font-size: 1.1rem;"></h2>
+        <div class="options" id="opt-box"></div>
+        <button class="btn btn-danger" onclick="finishQuiz()">Testni hoziroq yakunlash</button>
+    </div>
+
+    <!-- 4. NATIJA -->
+    <div id="result-card" class="card" style="text-align:center;">
+        <h1>Natija</h1>
+        <div style="font-size: 4rem; color: var(--primary); font-weight: 800;" id="final-score">0</div>
+        <p id="final-desc"></p>
+        <button class="btn btn-primary" onclick="location.reload()">Asosiy menyuga qaytish</button>
+    </div>
+</div>
+
+<script>
+    const SECRET_CODE = "2026";
+    let currentUser = "";
+    let score = 0;
+    let currentIdx = 0;
+
+    // 60 ta savol massivi (qisqartirilmagan)
+    const questions = [
+        {q: "Yalpi talab (AD) egri chizig‘ining manfiy og‘ishiga sabab bo‘lgan omillardan birini ko‘rsating:", a: "Foiz stavkasi effekti (Keyns effekti)", d: ["Resurslar narxining pasayishi", "Ishlab chiqarish texnologiyasining takomillashishi", "Davlat xarajatlarining keskin ortishi"]},
+        {q: "Iste’mol hajmining daromadga bog‘liqligini ifodalovchi ko‘rsatkich qanday nomlanadi?", a: "Iste’molga bo‘lgan chekli moyillik (MPC)", d: ["Jamg‘armaga bo‘lgan o‘rtacha moyillik (APS)", "Investitsion multiplikator", "Avtonom iste’mol koeffitsienti"]},
+        {q: "Iqtisodiy o‘sishning intensiv omilini aniqlang:", a: "Ishlab chiqarishda resurslardan foydalanish samaradorligining oshishi", d: ["Ishchi kuchi sonining qo‘shimcha jalb qilinishi", "Xomashyo va materiallar hajmining ko‘paytirilishi", "Yangi yer maydonlarining o‘zlashtirilishi"]},
+        {q: "Iqtisodiy siklning 'tanazzul' (recessiya) bosqichiga xos bo‘lgan holat:", a: "Ishlab chiqarish hajmining qisqarishi va ishsizlikning ortishi", d: ["Narxlarning barqarorlashishi va taklifning ortishi", "Yalpi talabning maksimal darajaga yetishi", "Investitsion faollikning eng yuqori nuqtaga chiqishi"]},
+        {q: "Fridmen qoidasiga ko‘ra, pul massasining yillik o‘sishi nimaga teng bo‘lishi kerak?", a: "Real YaIMning uzoq muddatli o‘rtacha o‘sish sur’atiga", d: ["Inflyatsiya darajasi va ishsizlik darajasi ayirmasiga", "Markaziy bankning oltin-valyuta zaxirasi miqdoriga", "Davlat budjeti taqchilligi darajasiga"]},
+        {q: "Ishsizlikning qaysi turi iqtisodiyotda 'tabiiy ishsizlik' tarkibiga kiradi?", a: "Friksion va tarkibiy (strukturali) ishsizlik", d: ["Siklik va mavsumiy ishsizlik", "Faqat texnologik ishsizlik", "Yashirin va ochiq ishsizlik"]},
+        {q: "Laffet egri chizig‘i nimani ifodalaydi?", a: "Soliq stavkasi va budjet tushumlari o‘rtasidagi bog‘liqlikni", d: ["Daromadlar taqsimotidagi tengsizlik darajasini", "Inflyatsiya va ishsizlik o‘rtasidagi teskari aloqani", "Yalpi talab va pul massasi o‘rtasidagi muvozanatni"]},
+        {q: "Inflyatsiyaning 'stagflyatsiya' holati bu – ...", a: "Ishlab chiqarish pasayishi fonida narxlarning o‘sishi", d: ["Narxlarning juda tez sur’atda (oyiga 50% dan yuqori) o‘sishi", "Pul qadrsizlanishi natijasida talabning ortishi", "Narxlarning umumiy darajasi pasayishi"]},
+        {q: "Davlat budjeti taqchilligini qoplashning eng inflatson usuli qaysi?", a: "Qo‘shimcha pul emissiyasini amalga oshirish", d: ["Tashqi davlat qarzlarini jalb qilish", "Davlat obligatsiyalarini aholiga sotish", "Soliq stavkalarini yanada oshirish"]},
+        {q: "Markaziy bankning 'qattiq' pul-kredit siyosati (restriksion) maqsadi nima?", a: "Pul taklifini kamaytirish orqali inflyatsiyani jilovlash", d: ["Foiz stavkalarini tushirish orqali investitsiyalarni rag‘batlantirish", "Milliy valyuta kursini sun’iy ravishda pasaytirish", "Tijorat banklariga beriladigan kreditlar hajmini oshirish"]},
+        {q: "Moliya tizimining tarkibiy qismi bo‘lgan 'Davlat moliyasi'ga nimalar kiradi?", a: "Davlat budjeti va budjetdan tashqari jamg‘armalar", d: ["Xususiy korxonalar foydasi va aktsiyalari", "Faqat tijorat banklarining uzoq muddatli kreditlari", "Aholining jamg‘arma omonatlari"]},
+        {q: "Kreditning 'reproduktiv' vazifasi deganda nima tushuniladi?", a: "Bo‘sh pul mablag‘larini ishlab chiqarishga yo‘naltirish", d: ["Pul muomalasini cheklash va tartibga solish", "Tovarlar ayirboshlash jarayonini tezlashtirish", "Daromadlarni qayta taqsimlash"]},
+        {q: "Jahon xo‘jaligining shakllanishida hal qiluvchi omil bo‘lgan jarayon:", a: "Xalqaro mehnat taqsimoti", d: ["Milliy chegaralarning yopilishi", "Tabiiy resurslarning notekis taqsimlanishi", "Faqat harbiy ittifoqlarning tuzilishi"]},
+        {q: "Aholi turmush darajasini baholashda foydalisiladigan 'Lorents egri chizig‘i' nimani ko‘rsatadi?", a: "Jamiyatda daromadlar taqsimlanishidagi tengsizlik darajasini", d: ["Iste’mol savatchasining minimal miqdorini", "Inflyatsiyaning aholi xarid qobiliyatiga ta’sirini", "Ishsizlik darajasining turmush darajasiga bog‘liqligini"]},
+        {q: "Integratsiyaning 'Bojxona ittifoqi' bosqichida a’zo davlatlar o‘rtasida nima o‘rnatiladi?", a: "O‘zaro savdoda boj to‘lovlarining bekor qilinishi va uchinchi davlatlarga nisbatan yagona tarif", d: ["Ishchi kuchi va kapitalning erkin harakatlanishi", "Yagona valyuta tizimi va yagona markaziy bank", "Faqatgina iqtisodiy qonunchilikni muvohiqlashtirish"]},
+        {q: "Milliy boylik tarkibiga nimalar kiradi?", a: "Jamiyat tomonidan to‘plangan barcha moddiy va nomoddiy ne’matlar", d: ["Faqat mamlakatning oltin va valyuta zaxiralari", "Faqat joriy yilda ishlab chiqarilgan tayyor mahsulotlar hajmi", "Aholi tasarrufidagi jami naqd pul mablag‘lari"]},
+        {q: "Iqtisodiy o‘sish၏ ekstensiv yo‘li deganda nima tushuniladi?", a: "Ishlab chiqarishga qo‘shimcha resurslar va ishchi kuchini jalb etish", d: ["Mavjud texnologiyalarni tubdan yangilash va modernizatsiya qilish", "Ishchi kuchining malakasini oshirish va mehnat unumdorligini ko‘tarish", "Xomashyoni tejaydigan texnologiyalarni joriy etish"]},
+        {q: "Jamg‘arma deganda nima tushuniladi?", a: "Daromadning iste’mol qilinmagan va kelajak uchun olib qo‘yilgan qismi", d: ["Korxonaning bankdagi barcha joriy hisob raqamlari", "Aholining faqat chet el valyutasida saqlayotgan mablag‘lari", "Davlat budjetining profitsit (ortiqcha) qismi"]},
+        {q: "Investitsiyalar deganda nimani tushunasiz?", a: "Kelajakda foyda olish maqsadida kapitalga yo‘naltirilgan mablag‘lar", d: ["Faqat chet eldan keltirilgan texnologiyalar va uskunalar", "Aholining kundalik ehtiyojlari uchun sarflaydigan xarajatlari", "Banklardagi barcha turdagi muddatli omonatlar"]},
+        {q: "Ishsizlikning 'tarkibiy' (strukturali) turi qanday kelib chiqadi?", a: "Iqtisodiyotdagi texnologik o‘zgarishlar tufayli ayrim kasblarga ehtiyoj qolmasligi natijasida", d: ["Iqtisodiy inqiroz davrida ishlab chiqarishning umumiy pasayishi natijasida", "Ishchilarning bir ish joyidan yaxshiroq ish joyiga o‘tish davridagi tanaffusda", "Faqat qishloq xo‘jaligi ishlarining yakunlanishi munosabati bilan"]},
+        {q: "Pulning 'ayirboshlash vositasi' vazifasi nima?", a: "Tovarlar va xizmatlar oldi-sotdi jarayonida vositachilik qilishi", d: ["Tovarning qiymatini o‘lchash va narxini belgilash", "Kelajakdagi xaridlar uchun boylikni jamg‘arish imkoniyati", "Qarz va soliqlarni to‘lashda qo‘llanilishi"]},
+        {q: "Banklarning iqtisodiyotdagi asosiy roli nimadan iborat?", a: "Bo‘sh turgan mablag‘larni to‘plash va ularni kredit sifatida qayta taqsimlash", d: ["Faqat davlatning soliq tushumlarini yig‘ish va nazorat qilish", "Milliy valyutaning qadrini sun’iy ravishda ushlab turish", "Bozorlardagi mahsulotlar narxini to‘g‘ridan-to‘g‘ri belgilash"]},
+        {q: "Inflyatsiyaning 'talab inflyatsiyasi' turi qanday yuzaga keladi?", a: "Yalpi talabning taklifga nisbatan tezroq o‘sishi va tovarlar taqchilligi natijasida", d: ["Xarajatlar oshishi hisobiga", "Soliqlarni oshishi natijasida", "Valyuta kursi ko‘tarilishi bilan"]},
+        {q: "Davlatning iqtisodiyotga aralashuvining asosiy sababi nima?", a: "Bozor mexanizmi hal qila olmaydigan muammolarni bartaraf etish", d: ["Xususiy mulkni tugatish", "Erkin raqobatni cheklash", "Narxlarni muzlatish"]},
+        {q: "Soliqlarning 'rag‘batlantiruvchi' vazifasi nima?", a: "Imtiyozlar orqali iqtisodiyot tarmoqlari rivojiga yo‘l ochish", d: ["Xarajatlarni qoplash", "Daromadlarni qayta taqsimlash", "Muomalani tartibga solish"]},
+        {q: "Budjet taqchilligi deganda nima tushuniladi?", a: "Davlat xarajatlarining uning daromadlaridan ko‘p bo‘lishi", d: ["Tashqi qarzlar", "Soliq kamayishi", "Zaxira kamayishi"]},
+        {q: "Kreditning 'qaytarilishi' tamoyili nimani anglatadi?", a: "Olingan mablag‘ning belgilangan muddatda qaytarilishi shartligi", d: ["Foiz to‘lash", "Maqsadli foydalanish", "Garov ta’minoti"]},
+        {q: "Aholi daromadlarining 'nominal' miqdori bu — ...", a: "Inflyatsiya va narxlar darajasi hisobga olinmagan pul miqdori", d: ["Xarid qobiliyati", "Sof foyda", "Ish haqi yig‘indisi"]},
+        {q: "Jahon bozori deganda nima tushuniladi?", a: "Mamlakatlar o‘rtasidagi barqaror tovar-pul munosabatlari tizimi", d: ["Supermarketlar", "Birjalar", "Resurslar almashinuvi"]},
+        {q: "Valyuta kursi nima?", a: "Bir mamlakat pulining boshqa mamlakat pulidagi bahosi", d: ["Oltin narxi", "Inflyatsiya", "Eksport farqi"]},
+        {q: "Iqtisodiy integratsiya nima?", a: "Davlatlarning xo‘jalik jihatdan birlashishi va o‘zaro bog‘lanishi", d: ["Korxonalar birlashishi", "Chegaralar ochilishi", "Yordam berish"]},
+        {q: "Yalpi ichki mahsulot (YaIM) tarkibiga nima kirmaydi?", a: "O‘tgan yillarda ishlab chiqarilgan qayta sotilgan tovarlar", d: ["Tayyor mahsulotlar", "Xizmatlar", "Chet el firmalari mahsuloti"]},
+        {q: "Makroiqtisodiy muvozanat deganda nima tushuniladi?", a: "Yalpi talab va yalpi taklifning o‘zaro tenglik holati", d: ["Eksport ustunligi", "Budjet profitsiti", "Ishsizlik nol bo‘lishi"]},
+        {q: "Milliy iqtisodiyotning 'mutanosibligi' nima?", a: "Tarmoqlar o‘rtasidagi bog‘liqlik va muvofiqlik darajasi", d: ["Sanoat ustunligi", "Aholi soni", "Import cheklanishi"]},
+        {q: "Tijorat banklarining asosiy maqsadi nima?", a: "Moliyaviy operatsiyalar orqali foyda olish", d: ["Pul emissiyasi", "Oltin saqlash", "Kurs belgilash"]},
+        {q: "Inflyatsiyaning 'giperinflyatsiya' turi qanday tavsiflanadi?", a: "Narxlarning juda tez va boshqarib bo‘lmaydigan darajada o‘sishi", d: ["3-5% o‘sish", "Oziq-ovqat narxi", "Narx pasayishi"]},
+        {q: "Yashirin ishsizlik deganda nimalar tushuniladi?", a: "Rasman band, ammo ishlab chiqarishda ortiqcha bo‘lganlar", d: ["Ish qidirmayotganlar", "Mavsumiy ishchilar", "Pensionerlar"]},
+        {q: "Davlat qarzi nima?", a: "Davlatning ichki va tashqi jami qarzdorligi", d: ["Valyuta qarzi", "Tadbirkor qarzi", "Taqchillik"]},
+        {q: "Soliq tizimining 'fiskal' vazifasi nima?", a: "Davlat xarajatlari uchun mablag‘ yig‘ish", d: ["Iste’molni cheklash", "Tartibga solish", "Teng taqsimlash"]},
+        {q: "Pul massasi deganda nima tushuniladi?", a: "Muomaladagi naqd va naqd pulsiz mablag‘lar yig‘indisi", d: ["Naqd pullar", "Oltin zaxirasi", "Soliqlar"]},
+        {q: "Iqtisodiy siklning 'jonlanish' bosqichiga nima xos?", a: "Ishlab chiqarish tiklanishi va investitsiya ortishi", d: ["Narx pasayishi", "Turg‘unlik", "Talab kamayishi"]},
+        {q: "Iste’molga bo‘lgan chekli moyillik (MPC) nima?", a: "Qo‘shimcha daromadning iste’molga yo‘naltirilgan qismi", d: ["Umumiy ulush", "Kamayish", "Oziq-ovqat xarajati"]},
+        {q: "Milliy boylikning 'tabiiy resurslar' qismiga nimalar kiradi?", a: "Yer, suv, qazilmalar va o‘rmonlar", d: ["Tayyor mahsulotlar", "Binolar", "Zaxira"]},
+        {q: "Talab inflatsiyasiga to’g’ri javobni belgilang:", a: "Yalpi talab oshishi bilan narxlar darajasi ko‘tarilishi", d: ["Xarajat oshishi", "Pul kamayishi", "Import oshishi"]},
+        {q: "Soliq tizimining 'tartibga solish' vazifasi nimada?", a: "Stavkalar va imtiyozlar orqali ta’sir etishda", d: ["Apparatni saqlashda", "Tenglashtirishda", "Pul yo‘qotishda"]},
+        {q: "Moliya siyosatining 'diskret' shakli nima?", a: "Hukumat qarori bilan soliq va xarajat o‘zgarishi", d: ["Avtomatizm", "MB stavkalari", "Valyuta tartibi"]},
+        {q: "Bankning 'passiv' operatsiyalari nima?", a: "Bo‘sh mablag‘larni jalb qilish va jamg‘arish", d: ["Kredit berish", "Konsalting", "Ijara"]},
+        {q: "Inflyatsiyaning 'xarajatlar inflyatsiyasi' nimadan chiqadi?", a: "Xomashyo va ish haqining yalpi o‘sishi natijasida", d: ["Naqd pul ko‘payishi", "Xarajat kamayishi", "Qarz kamayishi"]},
+        {q: "Kreditning 'tovar' shakli nima?", a: "Haqini keyin to‘lash sharti bilan tovar berilishi", d: ["Bank krediti", "Subsidiya", "Investitsiya"]},
+        {q: "Davlatning 'bevosita' tartibga solish usuli qaysi?", a: "Davlat sektoriga investitsiya va buyurtmalar", d: ["Soliq", "Zaxira stavkasi", "Tushuntirish"]},
+        {q: "Aholi daromadlarining 'real' miqdori nima?", a: "Nominal daromadga olsa bo‘ladigan tovarlar hajmi", d: ["Plastik karta", "Jami tushum", "Subsidiya"]},
+        {q: "FOREX bozorining asosiy vazifasi nima?", a: "Valyutalarni ayirboshlash va kursni shakllantirish", d: ["Pul bosish", "Yordam", "Nazorat"]},
+        {q: "Kredit deganda nimani tushunasiz?", a: "Bo’sh mablag’larni ssuda fondi shaklida berilishi", d: ["Subsidiya", "Jamg‘arma", "Naqd pul"]},
+        {q: "Integratsiyaning 'Umumiy bozor' bosqichi nima?", a: "Kapital va ishchi kuchi harakati erkinligi", d: ["Bojxona", "Siyosiy chegara", "Savdo"]},
+        {q: "Yalpi taklifga (AS) ta’sir etuvchi nomonetar omil:", a: "Texnologiya va resurslar narxi", d: ["Pul massasi", "Iste’mol kayfiyati", "MB stavkasi"]},
+        {q: "Jamg‘armaga bo‘lgan chekli moyillik (MPS) nima?", a: "Qo‘shimcha daromadning jamg‘ariladigan ulushi", d: ["Nisbat", "Omonat", "Qisqarish"]},
+        {q: "Investitsiyaning 'avtonom' turi nima?", a: "Daromadga bog‘liq bo‘lmagan sarmoyalar", d: ["Foyda hisobidan", "Hamkorlik", "Qadr oshishi"]},
+        {q: "Iqtisodiy o‘sishning 'intensiv' yo‘li:", a: "Texnologiya orqali unumdorlikni oshirish", d: ["Yangi yer", "Ishchi soni", "Vaqtni uzaytirish"]},
+        {q: "Siklik ishsizlik nimadan keladi?", a: "Inqiroz va talab yetishmasligidan", d: ["Malaka", "O‘z xohishi", "Pensiya"]},
+        {q: "Inflyatsiyaning 'kutilayotgan' turi nima?", a: "Oldindan bashorat qilingan va moslashilgan turi", d: ["To‘satdan bo‘lgan", "Rasmiy raqam", "O‘zgarmaslik"]}
+    ];
+
+    function getResults() {
+        return JSON.parse(localStorage.getItem('quiz_db_v2') || '[]');
+    }
+
+    function handleLogin() {
+        const name = document.getElementById('user-name').value.trim();
+        const code = document.getElementById('access-code').value;
+        if(name.length < 2) return alert("Ismingizni kiriting!");
+        if(code !== SECRET_CODE) return alert("Kod noto'g'ri!");
+        currentUser = name;
+        showLobby();
+    }
+
+    function showLobby() {
+        switchCard('lobby-card');
+        document.getElementById('welcome-user').innerText = `Salom, ${currentUser}!`;
+        const results = getResults();
+        document.getElementById('total-players').innerText = results.length;
+        
+        results.sort((a,b) => b.score - a.score);
+        const body = document.getElementById('leaderboard-body');
+        body.innerHTML = '';
+        results.forEach((r, i) => {
+            const tr = document.createElement('tr');
+            if(r.name === currentUser) tr.className = 'my-row';
+            tr.innerHTML = `<td>${i+1}</td><td>${r.name}</td><td>${r.score}</td>`;
+            body.appendChild(tr);
+        });
+    }
+
+    function switchCard(id) {
+        document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function startQuiz() {
+        score = 0; currentIdx = 0;
+        shuffleArray(questions);
+        switchCard('quiz-card');
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        if(currentIdx >= questions.length) return finishQuiz();
+        const q = questions[currentIdx];
+        document.getElementById('q-info').innerText = `Savol ${currentIdx+1} / ${questions.length}`;
+        document.getElementById('q-text').innerText = q.q;
+        document.getElementById('fill').style.width = `${(currentIdx/questions.length)*100}%`;
+        
+        const opts = [...q.d, q.a];
+        shuffleArray(opts);
+        const box = document.getElementById('opt-box');
+        box.innerHTML = '';
+        opts.forEach(t => {
+            const d = document.createElement('div');
+            d.className = 'opt'; d.innerText = t;
+            d.onclick = () => {
+                document.querySelectorAll('.opt').forEach(o => o.style.pointerEvents = 'none');
+                if(t === q.a) { score++; d.classList.add('correct'); }
+                else { d.classList.add('wrong'); box.childNodes.forEach(c => { if(c.innerText === q.a) c.classList.add('correct'); }); }
+                setTimeout(() => { currentIdx++; loadQuestion(); }, 1000);
+            };
+            box.appendChild(d);
+        });
+    }
+
+    function finishQuiz() {
+        switchCard('result-card');
+        document.getElementById('final-score').innerText = `${score} / ${questions.length}`;
+        let db = getResults();
+        const userFound = db.find(u => u.name === currentUser);
+        if(userFound) { 
+            if(score > userFound.score) userFound.score = score; 
+        } else { 
+            db.push({name: currentUser, score: score}); 
+        }
+        localStorage.setItem('quiz_db_v2', JSON.stringify(db));
+    }
+
+    function shuffleArray(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+    }
+</script>
+</body>
+</html>
